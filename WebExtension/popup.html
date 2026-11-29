@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="zh-Hans">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>本机 aria2</title>
+    <link rel="stylesheet" href="popup.css">
+    <script src="popup.js" defer></script>
+</head>
+<body>
+    <header>
+        <img src="icon.png" alt="" width="36" height="36">
+        <div>
+            <h1>本机 aria2</h1>
+            <p class="address">127.0.0.1:6800</p>
+        </div>
+    </header>
+    <div class="connection">
+        <span id="connection" role="status">正在检查连接…</span>
+        <button id="check" type="button">测试连接</button>
+    </div>
+
+    <section class="section" aria-labelledby="tasks-heading">
+        <h2 id="tasks-heading" tabindex="-1">下载任务</h2>
+        <p id="task-feedback" role="status" hidden></p>
+        <form id="remove-confirmation" aria-labelledby="remove-name" hidden>
+            <p id="remove-name"></p>
+            <label id="remove-files-option">
+                <input id="remove-files" type="checkbox">
+                同时将关联文件移到废纸篓
+            </label>
+            <p id="remove-files-unavailable" hidden>此条目可仅删除记录。</p>
+            <div class="task-actions">
+                <button id="keep-record" type="button">返回</button>
+                <button id="confirm-remove" class="danger" type="submit">删除记录</button>
+            </div>
+        </form>
+        <p id="tasks-status" role="status">正在读取下载任务…</p>
+        <div id="task-scroll" hidden>
+            <ul id="tasks" aria-labelledby="tasks-heading"></ul>
+            <h3 id="history-heading" hidden>最近记录</h3>
+            <ul id="history" aria-labelledby="history-heading"></ul>
+        </div>
+        <template id="task-row">
+            <li class="task">
+                <span class="task-name"></span>
+                <button class="task-name" data-action="reveal" type="button" hidden></button>
+                <progress max="100" hidden></progress>
+                <div class="task-meta">
+                    <span class="task-state"></span><span class="task-metrics"></span>
+                </div>
+                <div class="task-actions">
+                    <button class="danger" data-action="cancel" type="button" hidden>取消下载</button>
+                    <button data-action="retry" type="button" hidden>恢复下载</button>
+                    <button class="secondary" data-action="ask-delete" type="button" hidden>删除记录</button>
+                </div>
+            </li>
+        </template>
+    </section>
+
+    <form id="download-form" class="section">
+        <label for="download-url">下载链接</label>
+        <div class="input-row">
+            <input id="download-url" type="url" placeholder="https://…" required autocomplete="off" spellcheck="false">
+            <button id="send" type="submit" class="primary">发送</button>
+        </div>
+        <output id="feedback" role="status" hidden></output>
+    </form>
+
+    <section class="section">
+        <label class="switch-row">
+            <span>自动接管直链</span>
+            <input id="intercept" type="checkbox" aria-describedby="intercept-description" disabled>
+        </label>
+        <p id="intercept-description">在获准访问的网站上，点击 ZIP、DMG 等文件直链时交给 aria2。也可右键发送。</p>
+    </section>
+
+    <details class="section">
+        <summary>RPC 密钥</summary>
+        <form id="secret-form" aria-label="RPC 密钥">
+            <div class="input-row">
+                <input id="rpc-secret" type="password" aria-label="RPC 密钥" placeholder="aria2 未设密钥时留空" autocomplete="off">
+                <button type="submit">保存</button>
+            </div>
+        </form>
+    </details>
+</body>
+</html>
