@@ -4,6 +4,20 @@
 
 ## 安装 Safari 扩展
 
+### 从 Releases 安装（Apple Silicon）
+
+需要搭载 Apple Silicon 的 Mac，系统为 macOS 15 或更新版本。
+
+1. 在最新 Release 的 **Assets** 中下载文件名以 `-macOS-arm64.zip` 结尾的 ZIP。[打开 Releases](https://github.com/Kimlon/SafariAria2/releases/latest)
+2. 解压 ZIP，将 `Local Aria2.app` 放入「应用程序」或 `~/Applications`。已有安装时，在原位置替换 App。然后打开 `Local Aria2.app` 一次。
+3. 在 Safari → 设置 → 扩展中勾选「本机 aria2」。也可以在 App 内点击「打开 Safari 扩展设置」。
+
+启用扩展后，可以继续配置下载服务和自动接管。[连接本机 aria2](#连接本机-aria2) · [开启自动接管](#开启自动接管)
+
+发布包使用 Apple Development 签名。若 macOS 因签名校验阻止打开，可按下一节从源码构建并签名。
+
+### 从源码构建并安装
+
 运行需要 macOS 15 或更新版本。工程已用 Xcode 27.2 验证可打开。
 
 1. 克隆仓库或下载完整源码。在 Xcode 中打开 `Local Aria2/Local Aria2.xcodeproj`。
