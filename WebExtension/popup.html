@@ -72,7 +72,15 @@
             <span>自动接管直链</span>
             <input id="intercept" type="checkbox" aria-describedby="intercept-description" disabled>
         </label>
-        <p id="intercept-description">在获准访问的网站上，点击 ZIP、DMG 等文件直链时交给 aria2。也可右键发送。</p>
+        <form id="threshold-form">
+            <div class="input-row">
+                <label for="threshold">大小阈值（MiB）</label>
+                <input id="threshold" type="number" value="50" min="0" max="8589934591" step="1" required disabled>
+                <button id="save-threshold" type="submit" disabled>保存</button>
+            </div>
+            <output id="threshold-feedback" role="status" hidden></output>
+        </form>
+        <p id="intercept-description">超过阈值的文件交给 aria2，其余由 Safari 下载。右键可发送任意大小的文件。</p>
     </section>
 
     <details class="section">

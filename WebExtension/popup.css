@@ -49,7 +49,7 @@ h1 { font-size: 17px; font-weight: 680; }
 .connection { min-height: 32px; margin-top: 9px; }
 #connection { color: var(--secondary); overflow-wrap: anywhere; }
 #connection[data-state="connected"] { color: var(--success); }
-#connection[data-state="error"], #feedback[data-state="error"] { color: var(--failure); }
+#connection[data-state="error"] { color: var(--failure); }
 
 .section { border-top: 1px solid var(--line); padding-top: 11px; margin-top: 11px; }
 
@@ -133,7 +133,7 @@ summary { cursor: pointer; }
 .input-row { margin-top: 6px; }
 
 input, button { font: inherit; }
-input[type="url"], input[type="password"] {
+input[type="url"], input[type="password"], input[type="number"] {
     flex: 1;
     min-width: 0;
     height: 34px;
@@ -164,4 +164,5 @@ button:focus-visible, input:focus-visible, summary:focus-visible {
 }
 
 output:not([hidden]) { display: block; margin-top: 7px; color: var(--success); overflow-wrap: anywhere; }
+output[data-state="error"] { color: var(--failure); }
 #intercept-description { margin-top: 4px; color: var(--secondary); font-size: 12px; }

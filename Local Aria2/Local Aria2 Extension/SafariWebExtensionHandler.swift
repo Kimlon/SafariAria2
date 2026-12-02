@@ -15,7 +15,8 @@ final class SafariWebExtensionHandler: NSObject, NSExtensionRequestHandling {
                 command: command,
                 url: message["url"],
                 gid: message["gid"],
-                secret: message["secret"] ?? ""
+                secret: message["secret"] ?? "",
+                thresholdBytes: message["thresholdBytes"]
             )
             let response = NSExtensionItem()
             response.userInfo = [SFExtensionMessageKey: result]

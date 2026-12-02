@@ -3,6 +3,7 @@
 const applicationID = "com.kleinmoretti.LocalAria2";
 const menuID = "download-with-local-aria2";
 const toolbarAlarm = "local-aria2-progress";
+const bypassAlarmPrefix = "local-aria2-native-";
 const taskActions = new Set(["reveal", "cancel", "retry", "deleteRecord", "deleteWithFiles"]);
 const pendingActions = new Set();
 let updatingToolbar = false;
@@ -21,6 +22,33 @@ const mackedDownloadRule = {
         resourceTypes: ["main_frame"]
     }
 };
+const signedDownload = new RegExp(mackedDownloadRule.condition.regexFilter, "i");
+
+async function allowSignedNavigation(url, tabId) {
+    if (!Number.isInteger(tabId) || tabId < 0) {
+        return { status: "nativeBlocked" };
+    }
+    const id = tabId + 3;
+    const escapedURL = url.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    try {
+        // Safari has no tabIds rule condition. Different tabs must not replace each other's URL.
+        await browser.declarativeNetRequest.updateSessionRules({
+            removeRuleIds: [id],
+            addRules: [{
+                id, priority: 2, action: { type: "allow" },
+                condition: {
+                    regexFilter: "^" + escapedURL + "$",
+                    isUrlFilterCaseSensitive: true,
+                    resourceTypes: ["main_frame"]
+                }
+            }]
+        });
+        await browser.alarms.create(bypassAlarmPrefix + id, { delayInMinutes: 1 });
+        return { status: "native" };
+    } catch {
+        return { status: "nativeBlocked" };
+    }
+}
 
 async function updateMackedDownloadRule() {
     try {
@@ -52,13 +80,19 @@ browser.storage.onChanged.addListener((changes, area) => {
 
 async function requestAria2(command, url = "", gid = "") {
     try {
-        const { rpcSecret } = await browser.storage.local.get({ rpcSecret: "" });
-        const reply = await browser.runtime.sendNativeMessage(applicationID, {
-            command,
-            url,
-            gid,
-            secret: rpcSecret
-        });
+        const message = { command, url, gid };
+        if (command === "classifyDownload") {
+            const { downloadThresholdMiB } = await browser.storage.local.get("downloadThresholdMiB");
+            const bytesPerMiB = 1024 * 1024;
+            if (Number.isSafeInteger(downloadThresholdMiB) && downloadThresholdMiB >= 0 &&
+                Number.isSafeInteger(downloadThresholdMiB * bytesPerMiB)) {
+                message.thresholdBytes = String(downloadThresholdMiB * bytesPerMiB);
+            }
+        } else {
+            const { rpcSecret } = await browser.storage.local.get({ rpcSecret: "" });
+            message.secret = rpcSecret;
+        }
+        const reply = await browser.runtime.sendNativeMessage(applicationID, message);
         if (reply && typeof reply.status === "string") {
             return reply;
         }
@@ -67,6 +101,16 @@ async function requestAria2(command, url = "", gid = "") {
         return { status: "unknown", message: "Safari 未收到本机应用的响应。" };
     }
     return { status: "unknown", message: "本机应用未返回有效的响应。" };
+}
+
+async function autoDownload(url, tabId) {
+    const size = await requestAria2("classifyDownload", url);
+    const reply = size.status === "large" ? await requestAria2("download", url) : { status: "native" };
+    if (["native", "unavailable", "rejected"].includes(reply.status) && signedDownload.test(url)) {
+        // Arm the bypass before returning to either a direct link or the handoff page.
+        return allowSignedNavigation(url, tabId);
+    }
+    return reply;
 }
 
 async function setProgressIcon(percent) {
@@ -134,17 +178,28 @@ async function updateToolbar() {
 browser.alarms.onAlarm.addListener((alarm) => {
     if (alarm.name === toolbarAlarm) {
         updateToolbar();
+    } else if (alarm.name.startsWith(bypassAlarmPrefix)) {
+        const id = Number(alarm.name.slice(bypassAlarmPrefix.length));
+        return browser.declarativeNetRequest.updateSessionRules({ removeRuleIds: [id] });
     }
 });
 
 browser.runtime.onMessage.addListener((message, sender, respond) => {
-    if (message?.type === "aria2-download" && typeof message.url === "string") {
-        requestAria2("download", message.url).then((reply) => {
+    if ((message?.type === "aria2-auto-download" || message?.type === "aria2-download") && typeof message.url === "string") {
+        const result = message.type === "aria2-auto-download"
+            ? autoDownload(message.url, sender.tab?.id)
+            : requestAria2("download", message.url);
+        result.then((reply) => {
             respond(reply);
             if (reply.status === "accepted") {
                 updateToolbar();
             }
         });
+        return true;
+    }
+    if (message?.type === "aria2-allow-native" && sender.url?.split("#")[0] === browser.runtime.getURL("handoff.html") &&
+        typeof message.url === "string" && signedDownload.test(message.url)) {
+        allowSignedNavigation(message.url, sender.tab?.id).then(respond);
         return true;
     }
     if (message?.type === "aria2-check") {
@@ -178,6 +233,7 @@ browser.runtime.onMessage.addListener((message, sender, respond) => {
 browser.runtime.onInstalled.addListener(async () => {
     updateToolbar();
     await updateMackedDownloadRule();
+    await browser.declarativeNetRequest.updateSessionRules({ removeRuleIds: [2] });
     await browser.contextMenus.removeAll();
     browser.contextMenus.create({
         id: menuID,

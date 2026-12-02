@@ -78,7 +78,7 @@
         "ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME": "AccentColor",
         "CODE_SIGN_STYLE": "Automatic",
         "COMBINE_HIDPI_IMAGES": "YES",
-        "CURRENT_PROJECT_VERSION": "6",
+        "CURRENT_PROJECT_VERSION": "8",
         "ENABLE_APP_SANDBOX": "YES",
         "ENABLE_HARDENED_RUNTIME": "YES",
         "GENERATE_INFOPLIST_FILE": "YES",
@@ -90,7 +90,7 @@
           "$(inherited)",
           "@executable_path/../Frameworks",
         ],
-        "MARKETING_VERSION": "1.3.2",
+        "MARKETING_VERSION": "1.4.1",
         "OTHER_LDFLAGS": [
           "-framework",
           "SafariServices",
@@ -117,7 +117,7 @@
       "build-settings": {
         "CODE_SIGN_STYLE": "Automatic",
         "CODE_SIGN_ENTITLEMENTS": "Local Aria2 Extension/Local Aria2 Extension.entitlements",
-        "CURRENT_PROJECT_VERSION": "6",
+        "CURRENT_PROJECT_VERSION": "8",
         "ENABLE_APP_SANDBOX": "YES",
         "ENABLE_HARDENED_RUNTIME": "YES",
         "ENABLE_OUTGOING_NETWORK_CONNECTIONS": "YES",
@@ -130,7 +130,7 @@
           "@executable_path/../Frameworks",
           "@executable_path/../../../../Frameworks",
         ],
-        "MARKETING_VERSION": "1.3.2",
+        "MARKETING_VERSION": "1.4.1",
         "OTHER_LDFLAGS": [
           "-framework",
           "SafariServices",

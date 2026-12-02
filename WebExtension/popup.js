@@ -7,6 +7,10 @@ const downloadURL = document.getElementById("download-url");
 const sendButton = document.getElementById("send");
 const feedback = document.getElementById("feedback");
 const intercept = document.getElementById("intercept");
+const thresholdForm = document.getElementById("threshold-form");
+const threshold = document.getElementById("threshold");
+const saveThreshold = document.getElementById("save-threshold");
+const thresholdFeedback = document.getElementById("threshold-feedback");
 const secretForm = document.getElementById("secret-form");
 const rpcSecret = document.getElementById("rpc-secret");
 const taskList = document.getElementById("tasks");
@@ -250,10 +254,10 @@ async function refreshTasks() {
 document.addEventListener("visibilitychange", refreshTasks);
 window.addEventListener("pagehide", () => clearTimeout(tasksTimer));
 
-function setFeedback(message, error = false) {
-    feedback.textContent = message;
-    feedback.dataset.state = error ? "error" : "success";
-    feedback.hidden = false;
+function setFeedback(message, error = false, output = feedback) {
+    output.textContent = message;
+    output.dataset.state = error ? "error" : "success";
+    output.hidden = false;
 }
 
 async function checkConnection() {
@@ -310,6 +314,27 @@ intercept.addEventListener("change", async () => {
     }
 });
 
+threshold.addEventListener("input", () => {
+    thresholdFeedback.hidden = true;
+});
+
+thresholdForm.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    if (!threshold.reportValidity()) {
+        return;
+    }
+    const value = threshold.valueAsNumber;
+    saveThreshold.disabled = true;
+    try {
+        await browser.storage.local.set({ downloadThresholdMiB: value });
+        setFeedback("已保存为 " + value + " MiB。", false, thresholdFeedback);
+    } catch {
+        setFeedback("未能保存大小阈值，请重试。", true, thresholdFeedback);
+    } finally {
+        saveThreshold.disabled = false;
+    }
+});
+
 secretForm.addEventListener("submit", async (event) => {
     event.preventDefault();
     try {
@@ -325,11 +350,18 @@ async function initialize() {
     try {
         const settings = await browser.storage.local.get({
             interceptLinks: false,
+            downloadThresholdMiB: null,
             rpcSecret: "",
             lastMenuResult: null
         });
         intercept.checked = settings.interceptLinks;
         intercept.disabled = false;
+        const saved = settings.downloadThresholdMiB;
+        if (Number.isSafeInteger(saved) && saved >= 0 && saved <= Number(threshold.max)) {
+            threshold.value = saved;
+        }
+        threshold.disabled = false;
+        saveThreshold.disabled = false;
         rpcSecret.value = settings.rpcSecret;
         if (settings.lastMenuResult) {
             const { accepted, message } = settings.lastMenuResult;

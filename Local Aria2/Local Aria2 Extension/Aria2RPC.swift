@@ -2,7 +2,7 @@ import AppKit
 import Foundation
 
 enum Aria2Command: String {
-    case check, download, tasks, progress
+    case check, classifyDownload, download, tasks, progress
     case reveal, cancel, retry, deleteRecord, deleteWithFiles
 }
 
@@ -16,11 +16,21 @@ enum Aria2RPC {
         configuration.connectionProxyDictionary = [:]
         return URLSession(configuration: configuration, delegate: NoRedirects(), delegateQueue: nil)
     }()
+    private static let sizeProbe: URLSession = {
+        let configuration = URLSessionConfiguration.ephemeral
+        configuration.timeoutIntervalForRequest = 3
+        configuration.timeoutIntervalForResource = 4
+        configuration.httpShouldSetCookies = false
+        configuration.httpCookieStorage = nil
+        configuration.urlCredentialStorage = nil
+        configuration.urlCache = nil
+        return URLSession(configuration: configuration, delegate: SizeProbeRedirects(), delegateQueue: nil)
+    }()
     private static let progressKeys = ["totalLength", "completedLength"]
     private static let taskKeys = progressKeys + ["gid", "files", "bittorrent", "status", "downloadSpeed"]
     private static let downloadsFolder = URL.downloadsDirectory.resolvingSymlinksInPath()
 
-    static func send(command: Aria2Command, url rawURL: String?, gid rawGID: String?, secret: String) async -> [String: Any] {
+    static func send(command: Aria2Command, url rawURL: String?, gid rawGID: String?, secret: String, thresholdBytes: String? = nil) async -> [String: Any] {
         let auth: [Any] = secret.isEmpty ? [] : ["token:" + secret]
         do {
             switch command {
@@ -28,14 +38,15 @@ enum Aria2RPC {
                 guard let result = try await call("aria2.getVersion", auth) as? [String: Any],
                       let version = result["version"] as? String else { throw RequestError.invalidReply }
                 return ["status": "connected", "version": version]
-            case .download:
-                guard let rawURL,
-                      let components = URLComponents(string: rawURL.trimmingCharacters(in: .whitespacesAndNewlines)),
-                      let scheme = components.scheme?.lowercased(), ["http", "https"].contains(scheme),
-                      let host = components.host, !host.isEmpty,
-                      components.user == nil, components.password == nil,
-                      let url = components.url else {
+            case .classifyDownload, .download:
+                guard let url = downloadURL(rawURL) else {
+                    if command == .classifyDownload { return ["status": "native"] }
                     throw RequestError.message("请输入有效的 HTTP 或 HTTPS 下载链接。")
+                }
+                if command == .classifyDownload {
+                    let size = try? await downloadSize(url)
+                    let threshold = byteCount(thresholdBytes) ?? 50 * 1024 * 1024
+                    return ["status": (size ?? 0) > threshold ? "large" : "native"]
                 }
                 let gid = try await add(urls: [url.absoluteString], auth: auth)
                 return ["status": "accepted", "gid": gid]
@@ -85,6 +96,38 @@ enum Aria2RPC {
             }
             return ["status": "unknown", "message": message]
         }
+    }
+
+    private static func downloadSize(_ url: URL) async throws -> UInt64? {
+        var request = URLRequest(url: url)
+        request.httpMethod = "HEAD"
+        request.setValue("identity", forHTTPHeaderField: "Accept-Encoding")
+        guard let head = try await probeHeaders(request) else { return nil }
+        if head.statusCode == 200, let length = byteCount(head.value(forHTTPHeaderField: "Content-Length")) { return length }
+        guard [200, 403, 405, 501].contains(head.statusCode) else { return nil }
+
+        request.httpMethod = "GET"
+        request.setValue("bytes=0-0", forHTTPHeaderField: "Range")
+        guard let response = try await probeHeaders(request) else { return nil }
+        if response.statusCode == 200 { return byteCount(response.value(forHTTPHeaderField: "Content-Length")) }
+        guard response.statusCode == 206,
+              let range = response.value(forHTTPHeaderField: "Content-Range")?.lowercased(),
+              range.hasPrefix("bytes 0-0/") else { return nil }
+        return byteCount(String(range.dropFirst("bytes 0-0/".count)))
+    }
+
+    private static func probeHeaders(_ request: URLRequest) async throws -> HTTPURLResponse? {
+        // A server may ignore Range and start sending the whole file.
+        let (bytes, response) = try await sizeProbe.bytes(for: request)
+        bytes.task.cancel()
+        guard let http = response as? HTTPURLResponse else { return nil }
+        let encoding = http.value(forHTTPHeaderField: "Content-Encoding")?.lowercased()
+        return encoding == nil || encoding == "identity" ? http : nil
+    }
+
+    private static func byteCount(_ value: String?) -> UInt64? {
+        guard let value, value.utf8.allSatisfy({ (48...57).contains($0) }) else { return nil }
+        return UInt64(value)
     }
 
     private static func perform(_ command: Aria2Command, gid: String, auth: [Any]) async throws -> [String: Any] {
@@ -311,6 +354,33 @@ enum Aria2RPC {
             let files = task["files"] as? [[String: Any]] ?? []
             return files.filter { ($0["selected"] as? String) != "false" }
         }
+    }
+}
+
+private func downloadURL(_ rawURL: String?) -> URL? {
+    guard let rawURL,
+          let components = URLComponents(string: rawURL.trimmingCharacters(in: .whitespacesAndNewlines)),
+          let scheme = components.scheme?.lowercased(), ["http", "https"].contains(scheme),
+          let host = components.host, !host.isEmpty,
+          components.user == nil, components.password == nil else { return nil }
+    return components.url
+}
+
+private final class SizeProbeRedirects: NSObject, URLSessionTaskDelegate {
+    func urlSession(
+        _ session: URLSession, task: URLSessionTask,
+        willPerformHTTPRedirection response: HTTPURLResponse, newRequest request: URLRequest,
+        completionHandler: @escaping @Sendable (URLRequest?) -> Void
+    ) {
+        guard let url = downloadURL(request.url?.absoluteString),
+              !(response.url?.scheme?.lowercased() == "https" && url.scheme?.lowercased() == "http"),
+              var probe = task.originalRequest else {
+            completionHandler(nil)
+            return
+        }
+        // Preserve HEAD or the one-byte Range across CDN redirects.
+        probe.url = url
+        completionHandler(probe)
     }
 }
 

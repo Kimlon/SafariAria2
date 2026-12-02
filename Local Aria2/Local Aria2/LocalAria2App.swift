@@ -38,7 +38,7 @@ private struct SetupView: View {
             VStack(alignment: .leading, spacing: 8) {
                 Text(isEnabled == true ? "Safari 扩展已启用" : "在 Safari 中启用扩展")
                     .font(.headline)
-                Text("右键点击下载链接，选「用本机 aria2 下载」。在 Safari 工具栏的扩展面板中可手动发送链接、测试连接或打开自动接管。")
+                Text("在 Safari 扩展面板中打开「自动接管直链」，可调整 aria2 接管下载的大小阈值（默认 50 MiB）。也可右键点击链接，选「用本机 aria2 下载」。")
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
